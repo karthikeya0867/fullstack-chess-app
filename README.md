@@ -1,66 +1,60 @@
-# Fullstack Chess App
+# Local Chess
 
-## Description
-
-A fullstack chess application implementing a complete **local player mode**.  
-Backend built with Spring Boot, frontend with React, and SVG assets for chess pieces.  
-This project supports local player-vs-player gameplay with fully integrated game logic.
-
-![WARNING](https://img.shields.io/badge/WARNING-red)
-
-> ⚠️ This is my first fullstack project, and is still in development phase.  
-> Expect bugs and missing features and implementations if you are using this now — I'm working on improvements , Optimisations and new features incrementally.  
->  **First commit made on 15-07-2025** with basic local gameplay implementation.
-> Once this Project is completed & Production Ready This Warning will be removed
+A browser-based pass-and-play chess game for two people sharing one device. The
+React frontend renders the board and move history; the Spring Boot backend
+validates moves and tracks each game's rules and result.
 
 ## Features
 
-- Local player mode: two players can play on the same device
-- Responsive chessboard UI with React
-- Backend chess rules and validation in Spring Boot
-- SVG-based chess piece rendering
+- Click-to-move and drag-and-drop controls
+- Turn enforcement and legal move validation
+- Check, checkmate, and stalemate detection
+- Castling, en passant, and promotion to queen, rook, bishop, or knight
+- Draw detection for threefold repetition, the 50-move rule, and insufficient
+  material
+- Move history, reset, and responsive board layout
 
-## Installation
+Online multiplayer, computer opponents, accounts, and persistent game storage
+are not included. Games are held in backend memory and reset when the backend
+restarts.
 
-1. Clone the repo:
+## Requirements
 
-   ```bash
-   git clone https://github.com/karthikeya0867/fullstack-chess-app.git
-   ```
+- Java 23 or newer
+- Node.js and npm
 
-2. Starting Front End :
-   first install [node.js](https://nodejs.org/en/download) and then
-   To Start FrontEnd
-   ```bash
-       cd Chess-FrontEnd
-       npm install
-       npm run dev
-   ```
-   This will start front end
-   you can visit [frontEnd-URL](localhost:5173/) to see front end then
-3. Starting Back End:
-   If You Have Apache Maven
+No database is required.
 
-   ```
-   cd Chess-BackEnd/demo
-   mvn spring-boot:run
-   ```
+## Run locally
 
-   Else Follow The installation process from [Apache-Maven](https://maven.apache.org/install.html) or Run This Instead
+Start the backend:
 
-   ```bash
-   cd Chess-BackEnd/demo
-   ./mvnw spring-boot:run
-   ```
+```bash
+cd Chess-BackEnd/demo
+./mvnw spring-boot:run
+```
 
-   This will start tomcat on port 8080 you dont have to visit anything the front end will handle all API calls just run this commands and
+In another terminal, start the frontend:
 
-   Play chess locally against a friend on the same device
+```bash
+cd Chess-FrontEnd
+npm ci
+npm run dev
+```
 
-![WIP](https://img.shields.io/badge/status-in--progress-orange)
+Open the Vite URL printed in the terminal (normally `http://localhost:5173`).
+The frontend connects to `http://localhost:8080/api` by default. To use another
+backend URL, set `VITE_API_URL` before building or starting Vite.
 
-- Random players : MultiPlayer Games Using WebSockets
-- Computer GamePlay : Adding Vs AI using Stockfish API
-- Move Undo & History
-- Authorization and Authentication is Yet To Be Implemented So Login and Signup are nothing but UI Gimmicks
-- Connect A database to hold user data
+## Verify
+
+```bash
+cd Chess-FrontEnd
+npm run build
+npm run lint
+```
+
+```bash
+cd Chess-BackEnd/demo
+./mvnw test
+```

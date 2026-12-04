@@ -16,5 +16,3 @@ function App() {
 }
 
 export default App;
-
-export const API_CONTEXT_PATH = "http://localhost:8080/api";

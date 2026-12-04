@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
 import * as motion from "motion/react-client";
+import logo from "./assets/logo.png";
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -55,11 +56,11 @@ const Navbar = () => {
             className="flex items-center space-x-2 text-2xl font-bold text-white"
           >
             <img
-              src="./src/assets/logo.png"
-              alt="Chess Logo"
+              src={logo}
+              alt="Local chess logo"
               className="w-16 h-16 object-contain filter brightness-0 invert"
             />
-            <span>Chess.com</span>
+            <span>Local Chess</span>
           </Link>
 
           <div className="hidden md:flex space-x-6">
@@ -68,9 +69,6 @@ const Navbar = () => {
             </Link>
             <Link to="/play" className="text-white hover:text-blue-300">
               Play
-            </Link>
-            <Link to="/login" className="text-white hover:text-blue-300">
-              Login
             </Link>
           </div>
 
@@ -124,7 +122,7 @@ const Navbar = () => {
   );
 };
 
-const menuItems = [{ text: "Home" }, { text: "Play" }, { text: "Login" }];
+const menuItems = [{ text: "Home" }, { text: "Play" }];
 
 const MenuToggle = ({ toggle, isOpen }) => (
   <motion.button

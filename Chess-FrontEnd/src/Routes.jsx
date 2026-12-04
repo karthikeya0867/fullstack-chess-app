@@ -1,16 +1,8 @@
-import LandingPage from './LandingPage.jsx';
-import Auth from './AuthForm.jsx';
-import Play from './Play.jsx';
+import { Navigate } from "react-router-dom";
+import LandingPage from "./LandingPage.jsx";
+import Play from "./Play.jsx";
 
 const routes = [
-  {
-    path: '/login',
-    element: <Auth key="login" mode="login"/>,
-  },
-  {
-    path: '/signup',
-    element: <Auth key="signup" mode="signup" />,
-  },
   {
     path: '/',
     element: <LandingPage />,
@@ -18,7 +10,11 @@ const routes = [
   {
     path: '/play',
     element: <Play />,
-  }
+  },
+  {
+    path: '*',
+    element: <Navigate to="/" replace />,
+  },
 ];
 
 export default routes;

@@ -33,11 +33,7 @@ public class RookValidator implements MoveValidator{
         PieceColor color = move.getPieceColor();
 
         if (boardUtils.isFriendlyPiece(pieceAtTo, color)) return false;
-        if((fromX - toX == 0 || fromY - toY == 0 ) && isPathClear(fromX,fromY,toX,toY)){
-            updateRookMoved(fromX, fromY, color);
-            return true;
-        }
-        return false;
+        return (fromX - toX == 0 || fromY - toY == 0 ) && isPathClear(fromX,fromY,toX,toY);
     }
     public boolean isPathClear(int fromX,int fromY , int toX , int toY){
 
@@ -56,16 +52,6 @@ public class RookValidator implements MoveValidator{
         }
 
         return true;
-    }
-
-    private void updateRookMoved(int x, int y, PieceColor color) {
-        if (color == PieceColor.White) {
-            if (x == 7 && y == 0) gameState.setWhiteQueenRookMoved(true);
-            if (x == 7 && y == 7) gameState.setWhiteKingRookMoved(true);
-        } else {
-            if (x == 0 && y == 0) gameState.setBlackQueenRookMoved(true);
-            if (x == 0 && y == 7) gameState.setBlackKingRookMoved(true);
-        }
     }
 
     public boolean hasRookMoved(int x , int y){

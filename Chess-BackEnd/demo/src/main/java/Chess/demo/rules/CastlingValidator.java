@@ -33,6 +33,7 @@ public class CastlingValidator {
 
         if (color == PieceColor.White && gameState.isWhiteKingMoved()) return false;
         if (color == PieceColor.Black && gameState.isBlackKingMoved()) return false;
+        if (threatAnalyzer.isKingInCheck(color)) return false;
 
         if (toY > fromY) {
             int rookY = 7;
@@ -43,13 +44,9 @@ public class CastlingValidator {
             if (color == PieceColor.Black && (rook != 'r' || rookHasMoved)) return false;
 
             for (int y = fromY + 1; y < rookY; y++) {
-                if (boardUtils.getPiece(fromX, y) != ' ' || threatAnalyzer.isKingInCheck(color,new int[]{fromX,y})) return false;
+                if (boardUtils.getPiece(fromX, y) != ' ') return false;
             }
-            String fromPos = boardUtils.toChessNotation(fromX,rookY);
-            String toPos = boardUtils.toChessNotation(fromX,rookY - 2);
-            Move moveRook = new Move(fromPos,toPos, PieceType.ROOK,color);
-            boardUtils.makeMove(moveRook);
-            return true;
+            return kingCanCastleThrough(fromX, fromY, toY, color);
         }
 
         if (toY < fromY) {
@@ -61,17 +58,31 @@ public class CastlingValidator {
             if (color == PieceColor.Black && (rook != 'r' || rookHasMoved)) return false;
 
             for (int y = rookY + 1; y < fromY; y++) {
-                if (boardUtils.getPiece(fromX, y) != ' ' || threatAnalyzer.isKingInCheck(color,new int[]{fromX,y})) return false;
+                if (boardUtils.getPiece(fromX, y) != ' ') return false;
             }
-
-            String fromPos = boardUtils.toChessNotation(fromX,rookY);
-            String toPos = boardUtils.toChessNotation(fromX,rookY + 2);
-            Move moveRook = new Move(fromPos,toPos, PieceType.ROOK,color);
-            boardUtils.makeMove(moveRook);
-            return true;
+            return kingCanCastleThrough(fromX, fromY, toY, color);
         }
 
         return false;
+    }
+
+    private boolean kingCanCastleThrough(int row, int fromCol, int toCol, PieceColor color) {
+        int step = Integer.signum(toCol - fromCol);
+        for (int col = fromCol + step; col != toCol + step; col += step) {
+            Move probe = new Move(
+                    boardUtils.toChessNotation(row, fromCol),
+                    boardUtils.toChessNotation(row, col),
+                    PieceType.KING,
+                    color,
+                    null
+            );
+            char captured = boardUtils.getPiece(row, col);
+            boardUtils.makeMove(probe);
+            boolean attacked = threatAnalyzer.isKingInCheck(color, new int[]{row, col});
+            boardUtils.revertMove(probe, captured);
+            if (attacked) return false;
+        }
+        return true;
     }
 
 }

@@ -1,7 +1,9 @@
 package Chess.demo.rules;
 
 import Chess.demo.modelsandDTO.Move;
+import Chess.demo.modelsandDTO.GameState;
 import Chess.demo.modelsandDTO.PieceColor;
+import Chess.demo.modelsandDTO.PieceType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -11,11 +13,14 @@ public class GameThreatAnalyzer {
 
     private final ValidationFinder validationFinder;
     private final BoardUtils boardUtils;
+    private final GameState gameState;
     @Autowired
     public GameThreatAnalyzer(BoardUtils boardUtils,
-                              ValidationFinder validationFinder) {
+                              ValidationFinder validationFinder,
+                              GameState gameState) {
         this.boardUtils = boardUtils;
         this.validationFinder = validationFinder;
+        this.gameState = gameState;
     }
 
 
@@ -32,6 +37,10 @@ public class GameThreatAnalyzer {
             for (int y = 0; y < 8; y++) {
                 char piece = board[x][y];
                 if (boardUtils.isFriendlyPiece(piece, color) || piece == ' ') continue;
+                if (Character.toLowerCase(piece) == 'k'
+                        && Math.max(Math.abs(x - kingPos[0]), Math.abs(y - kingPos[1])) > 1) {
+                    continue;
+                }
 
                 Move pseudoMove = new Move();
                 pseudoMove.setFrom(boardUtils.toChessNotation(x, y));
@@ -49,7 +58,7 @@ public class GameThreatAnalyzer {
     }
 
     public boolean isCheckMate(PieceColor color){
-        return (isKingInCheck(color) && !kingHasSafeSquare(color));
+        return isKingInCheck(color) && !playerHasLegalMove(color);
     }
 
     public boolean isStaleMate(PieceColor color){
@@ -72,19 +81,38 @@ public class GameThreatAnalyzer {
                     for (int j = 0; j < 8; j++) {
                         if (x == i && y == j) continue;
 
+                        char target = boardUtils.getPiece(i, j);
+                        char opposingKing = color == PieceColor.White ? 'k' : 'K';
+                        if (target == opposingKing) continue;
+
                         String to = boardUtils.toChessNotation(i, j);
                         Move move = new Move();
                         move.setFrom(from);
                         move.setTo(to);
                         move.setPieceColor(color);
+                        move.setPieceType(pieceType(piece));
 
                         if (!validator.isValid(move)) continue;
 
-                        // Simulate move
-                        char captured = boardUtils.getPiece(i, j);
+                        boolean enPassant = isEnPassantMove(move, color, target);
+                        int[] enPassantCapture = enPassant
+                                ? enPassantCaptureSquare(color, i, j) : null;
+                        char enPassantPiece = enPassant
+                                ? boardUtils.getPiece(enPassantCapture[0], enPassantCapture[1]) : ' ';
+                        char captured = target;
                         boardUtils.makeMove(move);
+                        if (enPassant) boardUtils.setPiece(enPassantCapture[0], enPassantCapture[1], ' ');
+                        boolean promotion = move.getPieceType() == PieceType.PAWN
+                                && ((color == PieceColor.White && i == 0) || (color == PieceColor.Black && i == 7));
+                        if (promotion) {
+                            boardUtils.setPiece(i, j, color == PieceColor.White ? 'Q' : 'q');
+                        }
                         boolean kingSafe = !isKingInCheck(color);
+                        if (promotion) boardUtils.setPiece(i, j, piece);
                         boardUtils.revertMove(move, captured);
+                        if (enPassant) {
+                            boardUtils.setPiece(enPassantCapture[0], enPassantCapture[1], enPassantPiece);
+                        }
 
                         if (kingSafe) return true;
                     }
@@ -95,47 +123,26 @@ public class GameThreatAnalyzer {
         return false;
     }
 
-
-    private boolean kingHasSafeSquare(PieceColor color) {
-        int[] kingPos = boardUtils.findKing(color);
-        int x = kingPos[0], y = kingPos[1];
-        String from = boardUtils.toChessNotation(x, y);
-
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dy = -1; dy <= 1; dy++) {
-                if (dx == 0 && dy == 0) continue;
-
-                int newX = x + dx;
-                int newY = y + dy;
-
-                if (!boardUtils.indexInBounds(newX, newY)) continue;
-
-                char target = boardUtils.getPiece(newX, newY);
-                if (boardUtils.isFriendlyPiece(target, color)) continue;
-
-                Move move = new Move();
-                move.setFrom(from);
-                move.setTo(boardUtils.toChessNotation(newX, newY));
-                move.setPieceColor(color);
-
-                // Save the piece at destination for revert
-                char captured = boardUtils.getPiece(newX, newY);
-
-                // Make temporary move
-                boardUtils.makeMove(move);
-
-                boolean stillInCheck = isKingInCheck(color, new int[]{newX, newY});
-
-                // Revert the move
-                boardUtils.revertMove(move, captured);
-
-                if (!stillInCheck) {
-                    return true; // Found at least one safe square
-                }
-            }
-        }
-        return false; // No legal move that gets out of check
+    private PieceType pieceType(char piece) {
+        return switch (Character.toLowerCase(piece)) {
+            case 'p' -> PieceType.PAWN;
+            case 'r' -> PieceType.ROOK;
+            case 'n' -> PieceType.KNIGHT;
+            case 'b' -> PieceType.BISHOP;
+            case 'q' -> PieceType.QUEEN;
+            case 'k' -> PieceType.KING;
+            default -> throw new IllegalStateException("Unknown piece: " + piece);
+        };
     }
 
+    private boolean isEnPassantMove(Move move, PieceColor color, char target) {
+        return move.getPieceType() == PieceType.PAWN
+                && target == ' '
+                && move.getTo().equals(gameState.getEnPassantTarget())
+                && Math.abs(move.getFrom().charAt(0) - move.getTo().charAt(0)) == 1;
+    }
 
+    private int[] enPassantCaptureSquare(PieceColor color, int targetRow, int targetCol) {
+        return new int[]{targetRow + (color == PieceColor.White ? 1 : -1), targetCol};
+    }
 }

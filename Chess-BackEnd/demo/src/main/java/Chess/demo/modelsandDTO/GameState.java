@@ -6,7 +6,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Component
@@ -38,6 +40,11 @@ public class GameState {
     private UUID whitePlayerId;
     private UUID blackPlayerId;
     private PieceColor result;
+    private boolean gameOver;
+    private String enPassantTarget;
+    private int halfmoveClock;
+    private Map<String, Integer> positionCounts;
+    private MoveValidationResult lastMoveResult;
 
     public void reset(){
         this.gameId = UUID.randomUUID();
@@ -45,6 +52,12 @@ public class GameState {
         this.board = boardUtils.getBoard();
         this.isWhiteTurn = true;
         this.moveHistory = new ArrayList<>();
+        this.positionCounts = new HashMap<>();
+        this.result = null;
+        this.gameOver = false;
+        this.enPassantTarget = null;
+        this.halfmoveClock = 0;
+        this.lastMoveResult = null;
 
         this.whiteCastled = this.blackCastled = false;
         this.whiteKingMoved = this.blackKingMoved = false;

@@ -1,18 +1,21 @@
-import { API_CONTEXT_PATH } from "./App";
+import { API_CONTEXT_PATH } from "./api";
 
 export const fetchData = async (url, options = {}) => {
   try {
-    const result = await fetch(url, options);
-    return await result.json();
+    const response = await fetch(url, options);
+    const data = await response.json();
+    if (!response.ok && !data.message) {
+      return { ...data, message: `Request failed (${response.status}).` };
+    }
+    return data;
   } catch (err) {
-    console.error(err);
-    return { error: "Error Validating Message" };
+    return { error: err.message || "Unable to connect to the chess server." };
   }
 };
 
 export const posToIndex = ([colChar, rowChar]) => [
   8 - parseInt(rowChar),
-  colChar.charCodeAt(0) - "a".charCodeAt(0),
+  colChar.toLowerCase().charCodeAt(0) - "a".charCodeAt(0),
 ];
 
 export const indexToPos = (row, col) =>
@@ -33,13 +36,21 @@ export const validateMove = async (move) => {
   return response;
 };
 
+export const getGameState = () =>
+  fetchData(`${API_CONTEXT_PATH}/game-state`);
+
+export const resetGame = () =>
+  fetchData(`${API_CONTEXT_PATH}/reset-game`, { method: "POST" });
+
 export const updateBoardState = (
   prev,
   fromRow,
   fromCol,
   toRow,
   toCol,
-  piece
+  piece,
+  promotionType,
+  enPassant = false
 ) => {
   const newBoard = prev.slice();
 
@@ -47,7 +58,10 @@ export const updateBoardState = (
   newBoard[toRow] = [...prev[toRow]];
 
   newBoard[fromRow][fromCol] = null;
-  newBoard[toRow][toCol] = piece;
+  if (enPassant) newBoard[fromRow][toCol] = null;
+  newBoard[toRow][toCol] = promotionType
+    ? `${piece[0]}-${promotionType.toLowerCase()}`
+    : piece;
 
   if (getPieceType(piece) === "KING" && Math.abs(toCol - fromCol) === 2) {
     if (toCol > fromCol) {

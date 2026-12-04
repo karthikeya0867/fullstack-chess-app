@@ -1,317 +1,461 @@
 import {
-  useRef,
-  useState,
   useCallback,
-  memo,
-  useMemo,
   useEffect,
   useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  memo,
   forwardRef,
 } from "react";
 import { motion } from "framer-motion";
 import * as utils from "./utils";
-import { API_CONTEXT_PATH } from "./App";
 import Button from "./Button";
 
-const ChessBoard = forwardRef(({ setAlert }, ref) => {
-  const boardRef = useRef();
+const pieceImages = import.meta.glob("./assets/pieces-basic-svg/*.svg", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+
+const files = "abcdefgh";
+const promotionPieces = ["queen", "rook", "bishop", "knight"];
+
+const ChessBoard = forwardRef(({ setAlert, onGameStateChange }, ref) => {
+  const boardRef = useRef(null);
   const draggingRef = useRef(null);
   const draggedPieceRef = useRef(null);
-
-  const chessBoardPositions = useMemo(
-    () => [
-      ["a8", "b8", "c8", "d8", "e8", "f8", "g8", "h8"],
-      ["a7", "b7", "c7", "d7", "e7", "f7", "g7", "h7"],
-      ["a6", "b6", "c6", "d6", "e6", "f6", "g6", "h6"],
-      ["a5", "b5", "c5", "d5", "e5", "f5", "g5", "h5"],
-      ["a4", "b4", "c4", "d4", "e4", "f4", "g4", "h4"],
-      ["a3", "b3", "c3", "d3", "e3", "f3", "g3", "h3"],
-      ["a2", "b2", "c2", "d2", "e2", "f2", "g2", "h2"],
-      ["a1", "b1", "c1", "d1", "e1", "f1", "g1", "h1"],
-    ],
-    []
+  const [boardState, setBoardState] = useState(() =>
+    Array.from({ length: 8 }, () => Array(8).fill(null))
   );
-
-  const defaultBoard = useMemo(
-    () => [
-      [
-        "b-rook",
-        "b-knight",
-        "b-bishop",
-        "b-queen",
-        "b-king",
-        "b-bishop",
-        "b-knight",
-        "b-rook",
-      ],
-      Array(8).fill("b-pawn"),
-      Array(8).fill(null),
-      Array(8).fill(null),
-      Array(8).fill(null),
-      Array(8).fill(null),
-      Array(8).fill("w-pawn"),
-      [
-        "w-rook",
-        "w-knight",
-        "w-bishop",
-        "w-queen",
-        "w-king",
-        "w-bishop",
-        "w-knight",
-        "w-rook",
-      ],
-    ],
-    []
-  );
-
-  const [boardState, setBoardState] = useState(defaultBoard);
+  const [gameSnapshot, setGameSnapshot] = useState(null);
   const [selectedPiece, setSelectedPiece] = useState(null);
-  const [winner, setWinner] = useState(null);
+  const [pendingPromotion, setPendingPromotion] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isFlipped, setIsFlipped] = useState(false);
 
-  // Fetch initial board state from API
-  useEffect(() => {
-    (async () => {
-      const data = await utils.fetchData(`${API_CONTEXT_PATH}/get-board`);
-      if (!data.error) setBoardState(data);
-      else console.error(data.error);
-    })();
-  }, []);
-
-  // Reset board exposed via ref
-  useImperativeHandle(ref, () => ({
-    resetBoard: async () => {
-      const data = await utils.fetchData(`${API_CONTEXT_PATH}/reset-game`);
-      if (!data.error) setBoardState(data);
-      else console.error(data.error);
+  const positions = useMemo(
+    () => {
+      const rows = Array.from({ length: 8 }, (_, index) => (isFlipped ? index : 7 - index));
+      const cols = Array.from({ length: 8 }, (_, index) => (isFlipped ? 7 - index : index));
+      return rows.map((row) => cols.map((col) => `${files[col]}${row + 1}`));
     },
-  }));
+    [isFlipped]
+  );
+
+  const loadGameState = useCallback(async () => {
+    const snapshot = await utils.getGameState();
+    if (snapshot.error || !snapshot.board) {
+      setAlert(snapshot.error || snapshot.message || "Unable to load the game.");
+      setLoadFailed(true);
+      return false;
+    }
+
+    setBoardState(snapshot.board);
+    setGameSnapshot(snapshot);
+    setLoadFailed(false);
+    setSelectedPiece(null);
+    setPendingPromotion(null);
+    return true;
+  }, [setAlert]);
 
   useEffect(() => {
-    setSelectedPiece(null);
-  }, [boardState]);
+    let active = true;
+    (async () => {
+      const snapshot = await utils.getGameState();
+      if (!active) return;
+      if (snapshot.error || !snapshot.board) {
+        setAlert(snapshot.error || snapshot.message || "Unable to connect to the chess server.");
+      } else {
+        setBoardState(snapshot.board);
+        setGameSnapshot(snapshot);
+        setLoadFailed(false);
+      }
+      if (snapshot.error || !snapshot.board) setLoadFailed(true);
+      setIsLoading(false);
+    })();
 
-  // --- Event Handlers ---
+    return () => {
+      active = false;
+    };
+  }, [setAlert]);
 
-  const handleDrop = useCallback(async (e, from) => {
-    if (!from || !draggedPieceRef.current) {
-      console.warn("Invalid drop: missing from or piece");
+  useEffect(() => {
+    onGameStateChange?.(gameSnapshot);
+  }, [gameSnapshot, onGameStateChange]);
+
+  const resetBoard = useCallback(async () => {
+    setIsSubmitting(true);
+    const response = await utils.resetGame();
+    if (response.error || !response.board) {
+      setAlert(response.error || response.message || "Unable to reset the game.");
+      setIsSubmitting(false);
       return;
     }
 
-    const boardRect = boardRef.current.getBoundingClientRect();
-    const squareWidth = boardRect.width / 8;
+    setBoardState(response.board);
+    setGameSnapshot(response);
+    setSelectedPiece(null);
+    setPendingPromotion(null);
+    setLoadFailed(false);
+    setIsSubmitting(false);
+    setAlert("");
+  }, [setAlert]);
 
-    const x = e.clientX - boardRect.left;
-    const y = e.clientY - boardRect.top;
+  useImperativeHandle(
+    ref,
+    () => ({
+      resetBoard,
+      flipBoard: () => setIsFlipped((flipped) => !flipped),
+    }),
+    [resetBoard]
+  );
 
-    const targetRow = Math.floor(y / squareWidth);
-    const targetCol = Math.floor(x / squareWidth);
+  const submitMove = useCallback(
+    async (move, details) => {
+      setIsSubmitting(true);
+      const response = await utils.validateMove(move);
+      const result = response.data;
 
-    if (targetRow < 0 || targetRow > 7 || targetCol < 0 || targetCol > 7)
-      return;
+      if (response.error || response.message !== "Success" || !result?.valid) {
+        setAlert(
+          response.error ||
+            result?.message ||
+            response.message ||
+            "Unable to validate this move."
+        );
+        setPendingPromotion(null);
+        setSelectedPiece(null);
+        setIsSubmitting(false);
+        return;
+      }
 
-    const [fromRow, fromCol] = utils.posToIndex(from);
-    const piece = draggedPieceRef.current;
-
-    const move = utils.buildMove(
-      utils.indexToPos(fromRow, fromCol),
-      utils.indexToPos(targetRow, targetCol),
-      piece
-    );
-
-    if (move.from === move.to) return;
-
-    const validation = await utils.validateMove(move);
-
-    if (validation.message === "Success") {
-      console.log(validation);
-      setBoardState((prev) =>
+      setBoardState((previous) =>
         utils.updateBoardState(
-          prev,
-          fromRow,
-          fromCol,
-          targetRow,
-          targetCol,
-          piece
+          previous,
+          details.fromRow,
+          details.fromCol,
+          details.toRow,
+          details.toCol,
+          details.piece,
+          move.promotionType,
+          details.enPassant
         )
       );
-      checkMateValidator(validation.data);
-    } else {
-      setAlert({ message: validation.message });
-    }
-
-    draggingRef.current = null;
-    draggedPieceRef.current = null;
-  }, []);
-
-  const handleClick = useCallback(
-    async (e) => {
-      if (draggingRef.current) return;
-
-      const clickedPos = e.currentTarget.dataset.position;
-      if (selectedPiece === clickedPos) {
-        setSelectedPiece(null);
-        return;
-      }
-
-      const [toColChar, toRowChar] = clickedPos;
-      const [toRow, toCol] = utils.posToIndex([toColChar, toRowChar]);
-
-      if (!selectedPiece) {
-        setSelectedPiece(clickedPos);
-        return;
-      }
-
-      const [fromColChar, fromRowChar] = selectedPiece;
-      const [fromRow, fromCol] = utils.posToIndex([fromColChar, fromRowChar]);
-      const piece = boardState[fromRow][fromCol];
-
-      if (!piece) {
-        setSelectedPiece(null);
-        return;
-      }
-
-      const move = utils.buildMove(selectedPiece, clickedPos, piece);
-
-      if (move.from === move.to) return;
-
-      const validation = await utils.validateMove(move);
-
-      if (validation.message === "Success") {
-        console.log(validation);
-        setBoardState((prev) =>
-          utils.updateBoardState(prev, fromRow, fromCol, toRow, toCol, piece)
-        );
-        checkMateValidator(validation.data);
-      } else {
-        setAlert({ message: validation.message });
-      }
-
+      setGameSnapshot((previous) => ({
+        ...previous,
+        turn: move.pieceColor === "White" ? "Black" : "White",
+        enPassantTarget:
+          move.pieceType === "PAWN" &&
+          Math.abs(details.toRow - details.fromRow) === 2
+            ? utils.indexToPos((details.fromRow + details.toRow) / 2, details.fromCol)
+            : null,
+        moves: [
+          ...(previous?.moves ?? []),
+          {
+            from: move.from.toLowerCase(),
+            to: move.to.toLowerCase(),
+            pieceType: move.pieceType,
+            pieceColor: move.pieceColor,
+            promotionType: move.promotionType ?? null,
+            capturedPiece: details.capturedPiece,
+            enPassant: details.enPassant,
+          },
+        ],
+        lastMove: result,
+        gameOver: Boolean(result.isCheckmate || result.isDraw || result.isStalemate),
+      }));
+      setPendingPromotion(null);
       setSelectedPiece(null);
+      setIsSubmitting(false);
+      setAlert("");
     },
-    [selectedPiece]
+    [setAlert]
   );
 
-  const handleDragStart = useCallback((from, piece) => {
-    draggingRef.current = from;
-    draggedPieceRef.current = piece;
-  }, []);
+  const requestMove = useCallback(
+    (from, to, piece) => {
+      if (!gameSnapshot || gameSnapshot.gameOver || isSubmitting) return;
+      const [fromRow, fromCol] = utils.posToIndex(from);
+      const [toRow, toCol] = utils.posToIndex(to);
+      if (fromRow === toRow && fromCol === toCol) return;
+
+      const move = utils.buildMove(from, to, piece);
+      const isPawn = utils.getPieceType(piece) === "PAWN";
+      const isPromotion = isPawn && (toRow === 0 || toRow === 7);
+      const enPassant =
+        isPawn &&
+        fromCol !== toCol &&
+        boardState[toRow][toCol] == null &&
+        gameSnapshot.enPassantTarget === to;
+      const details = {
+        fromRow,
+        fromCol,
+        toRow,
+        toCol,
+        piece,
+        enPassant,
+        capturedPiece: enPassant
+          ? boardState[fromRow][toCol]
+          : boardState[toRow][toCol],
+      };
+
+      if (isPromotion) {
+        setPendingPromotion({ move, details });
+      } else {
+        submitMove(move, details);
+      }
+    },
+    [boardState, gameSnapshot, isSubmitting, submitMove]
+  );
+
+  const handleClick = useCallback(
+    (event) => {
+      if (!gameSnapshot || gameSnapshot.gameOver || pendingPromotion || isSubmitting) return;
+      const clicked = event.currentTarget.dataset.position;
+      const [row, col] = utils.posToIndex(clicked);
+      const piece = boardState[row][col];
+      const currentPrefix = gameSnapshot.turn === "White" ? "w-" : "b-";
+
+      if (!selectedPiece) {
+        if (piece?.startsWith(currentPrefix)) setSelectedPiece(clicked);
+        return;
+      }
+
+      if (selectedPiece === clicked) {
+        setSelectedPiece(null);
+        return;
+      }
+
+      if (piece?.startsWith(currentPrefix)) {
+        setSelectedPiece(clicked);
+        return;
+      }
+
+      const [fromRow, fromCol] = utils.posToIndex(selectedPiece);
+      requestMove(selectedPiece, clicked, boardState[fromRow][fromCol]);
+      setSelectedPiece(null);
+    },
+    [boardState, gameSnapshot, isSubmitting, pendingPromotion, requestMove, selectedPiece]
+  );
+
+  const handleDragStart = useCallback(
+    (from, piece) => {
+      if (
+        gameSnapshot?.turn !== utils.getPieceColor(piece) ||
+        gameSnapshot?.gameOver ||
+        isSubmitting
+      ) {
+        return;
+      }
+      draggingRef.current = from;
+      draggedPieceRef.current = piece;
+    },
+    [gameSnapshot, isSubmitting]
+  );
+
+  const handleDrop = useCallback(
+    (event, from) => {
+      const piece = draggedPieceRef.current;
+      const board = boardRef.current;
+      if (!from || !piece || !board || isSubmitting) return;
+
+      const rect = board.getBoundingClientRect();
+      const squareSize = rect.width / 8;
+      const col = Math.floor((event.clientX - rect.left) / squareSize);
+      const row = Math.floor((event.clientY - rect.top) / squareSize);
+      if (row >= 0 && row < 8 && col >= 0 && col < 8) {
+        requestMove(from, utils.indexToPos(row, col), piece);
+      }
+      draggingRef.current = null;
+      draggedPieceRef.current = null;
+    },
+    [isSubmitting, requestMove]
+  );
 
   const handleDragEnd = useCallback(
-    (e) => {
-      handleDrop(e, draggingRef.current);
+    (event) => {
+      handleDrop(event, draggingRef.current);
       draggingRef.current = null;
     },
     [handleDrop]
   );
 
-  const checkMateValidator = (validation) => {
-    console.log(validation);
-    if (validation.isCheckmate != null) {
-      setWinner(validation.winner);
-    }
-  };
-  // --- Render ---
+  const lastMove = gameSnapshot?.moves?.at(-1);
+  const checkedColor = gameSnapshot?.lastMove?.inCheck;
+  const isTerminal = Boolean(gameSnapshot?.gameOver);
+  const interactive = Boolean(gameSnapshot) && !isLoading && !isSubmitting && !isTerminal;
 
   return (
-    <div
-      ref={boardRef}
-      className="relative w-[90vw] max-w-[600px] aspect-square mt-2 ml-[10px] md:ml-4 grid grid-rows-8"
-    >
-      {winner && (
-        <div className="absolute inset-0  flex items-center justify-center z-30">
-          <motion.div
-            className="flex justify-center items-center flex-col 
-  bg-[#1a1a1a]  text-[#cccccc] p-6 max-w-[500px] w-[55%] 
-  h-[60vh] max-h-[700px] rounded-lg shadow-xl shadow-black
-  border border-[#1a1a1a] z-40"
-            variants={{
-              initial: { opacity: 0, y: -100 },
-              animate: { opacity: 1, y: 0 },
-            }}
-            initial="initial"
-            animate="animate"
-          >
-            <h2 className="text-3xl font-bold mb-4">Game Over</h2>
-            <p className="text-xl font-semibold">{winner} wins!</p>
-
-            <Button
-              isButtonDark={false}
-              onClick={() => {
-                setWinner(null);
-                ref.current.resetBoard();
-              }}
-            >
-              Reset Game
-            </Button>
-          </motion.div>
-        </div>
-      )}
-
-      {chessBoardPositions.map((row, rowIndex) => (
-        <div key={rowIndex} className="grid grid-cols-8 w-full h-full">
-          {row.map((cell, cellIndex) => {
-            const isWhite = (rowIndex + cellIndex) % 2 === 0;
+    <div className="relative w-full max-w-[620px] mx-auto">
+      <div
+        ref={boardRef}
+        className="relative grid aspect-square w-full grid-cols-8 grid-rows-8 overflow-hidden rounded-md shadow-2xl shadow-black/50"
+        aria-label="Chessboard"
+      >
+        {positions.map((row) =>
+          row.map((position) => {
+            const [boardRow, boardCol] = utils.posToIndex(position);
+            const piece = boardState[boardRow][boardCol];
+            const isCheckedKing =
+              checkedColor === gameSnapshot?.turn &&
+              piece === `${checkedColor === "White" ? "w" : "b"}-king`;
             return (
               <Square
-                key={cell}
-                position={cell}
-                piece={boardState[rowIndex][cellIndex]}
-                isWhite={isWhite}
-                isSelected={selectedPiece === cell}
+                key={position}
+                position={position}
+                piece={piece}
+                isWhite={(boardRow + boardCol) % 2 === 0}
+                isSelected={selectedPiece === position}
+                isLastMove={lastMove?.from === position || lastMove?.to === position}
+                isCheckedKing={isCheckedKing}
+                interactive={
+                  interactive &&
+                  piece?.startsWith(gameSnapshot?.turn === "White" ? "w-" : "b-")
+                }
                 onClick={handleClick}
                 onDragStart={handleDragStart}
                 onDragEnd={handleDragEnd}
                 dragBoundary={boardRef}
               />
             );
-          })}
+          })
+        )}
+
+        {pendingPromotion && (
+          <div
+            className="absolute z-30 flex w-[12.5%] flex-col overflow-hidden rounded-md shadow-2xl"
+            style={{
+              left: `${pendingPromotion.details.toCol * 12.5}%`,
+              top: pendingPromotion.details.toRow === 0 ? 0 : undefined,
+              bottom: pendingPromotion.details.toRow === 7 ? 0 : undefined,
+            }}
+            role="group"
+            aria-label="Choose a promotion piece"
+          >
+            {promotionPieces.map((pieceType) => {
+              const prefix = pendingPromotion.move.pieceColor === "White" ? "w" : "b";
+              const image = pieceImages[`./assets/pieces-basic-svg/${prefix}-${pieceType}.svg`];
+              return (
+                <button
+                  key={pieceType}
+                  type="button"
+                  className="aspect-square w-full bg-[#f0d9b5] transition-colors hover:bg-[#b9ca43] focus:bg-[#b9ca43]"
+                  aria-label={`Promote to ${pieceType}`}
+                  disabled={isSubmitting}
+                  onClick={() =>
+                    submitMove(
+                      { ...pendingPromotion.move, promotionType: pieceType.toUpperCase() },
+                      pendingPromotion.details
+                    )
+                  }
+                >
+                  <img src={image} alt="" className="h-full w-full" />
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {(isLoading || (isSubmitting && !pendingPromotion)) && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/55 text-lg font-bold text-white">
+            {isLoading ? "Loading game…" : "Saving move…"}
+          </div>
+        )}
+      </div>
+
+      {isTerminal && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center rounded-md bg-black/65 p-4">
+          <motion.div
+            className="flex w-full max-w-sm flex-col items-center gap-4 rounded-xl border border-white/10 bg-[#1a1a1a] p-6 text-center text-white shadow-2xl"
+            initial={{ opacity: 0, y: -24 }}
+            animate={{ opacity: 1, y: 0 }}
+          >
+            <h2 className="text-3xl font-bold">Game over</h2>
+            <p className="text-lg font-semibold">
+              {gameSnapshot.lastMove?.isCheckmate
+                ? `${gameSnapshot.lastMove.winner} wins by checkmate.`
+                : `Draw — ${gameSnapshot.lastMove?.drawReason || "game drawn"}.`}
+            </p>
+            <Button isButtonDark={false} onClick={resetBoard} disabled={isSubmitting}>
+              Play again
+            </Button>
+          </motion.div>
         </div>
-      ))}
+      )}
+      {!isLoading && loadFailed && (
+        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 rounded-md bg-black/75 p-6 text-center">
+          <p className="font-semibold text-white">The chess server is unavailable.</p>
+          <Button isButtonDark={false} onClick={loadGameState}>
+            Retry connection
+          </Button>
+        </div>
+      )}
     </div>
   );
 });
 
+ChessBoard.displayName = "ChessBoard";
+
 export default ChessBoard;
 
-// Memoized Square component for performance
 const Square = memo(
   ({
     position,
     piece,
     isWhite,
     isSelected,
+    isLastMove,
+    isCheckedKing,
+    interactive,
     onClick,
     onDragStart,
     onDragEnd,
     dragBoundary,
-  }) => (
-    <div
-      data-position={position}
-      onClick={onClick}
-      className={`relative aspect-square w-full h-full flex items-center justify-center ${
-        isWhite ? "bg-[#ebecd0]" : "bg-[#739552]"
-      }`}
-      draggable={false}
-    >
-      {isSelected && piece && (
-        <div className="absolute inset-0 bg-[#b9ca43] opacity-60 z-10 pointer-events-none" />
-      )}
-      {piece && (
-        <motion.img
-          src={`./src/assets/pieces-basic-svg/${piece}.svg`}
-          layoutId={position}
-          alt={piece}
-          className="cursor-grab active:cursor-grabbing w-full h-full z-20 touch-none select-none"
-          drag
-          dragConstraints={dragBoundary}
-          dragElastic={false}
-          dragMomentum={false}
-          onDragStart={() => onDragStart(position, piece)}
-          onDragEnd={onDragEnd}
-          dragSnapToOrigin
-        />
-      )}
-    </div>
-  )
+  }) => {
+    const positionColor = isCheckedKing
+      ? "bg-red-500"
+      : isSelected
+        ? "bg-[#b9ca43]"
+        : isLastMove
+          ? "bg-[#cdd16b]"
+          : isWhite
+            ? "bg-[#ebecd0]"
+            : "bg-[#739552]";
+
+    return (
+      <div
+        data-position={position}
+        onClick={onClick}
+        role="button"
+        tabIndex={interactive ? 0 : -1}
+        aria-label={`${position}${piece ? ` ${piece.replace("-", " ")}` : " empty"}`}
+        className={`relative flex aspect-square w-full items-center justify-center ${positionColor}`}
+        onKeyDown={(event) => {
+          if (interactive && (event.key === "Enter" || event.key === " ")) onClick(event);
+        }}
+      >
+        {piece && (
+          <motion.img
+            src={pieceImages[`./assets/pieces-basic-svg/${piece}.svg`]}
+            layoutId={position}
+            alt={piece.replace("-", " ")}
+            draggable={false}
+            className={`z-10 h-full w-full select-none touch-none ${interactive ? "cursor-grab active:cursor-grabbing" : ""}`}
+            drag={Boolean(interactive)}
+            dragConstraints={dragBoundary}
+            dragElastic={0}
+            dragMomentum={false}
+            dragSnapToOrigin
+            onDragStart={() => onDragStart(position, piece)}
+            onDragEnd={onDragEnd}
+          />
+        )}
+      </div>
+    );
+  }
 );
+
+Square.displayName = "Square";

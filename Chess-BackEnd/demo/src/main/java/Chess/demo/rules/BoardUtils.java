@@ -33,7 +33,7 @@ public class BoardUtils {
     //converts the given position(a1,a2 .. h8) into index in chess board
     public int[] toBoardIndex(String position) {
         int rowIndex = 8 - Character.getNumericValue(position.charAt(1));
-        int colIndex = (position.charAt(0) - 'a');
+        int colIndex = (Character.toLowerCase(position.charAt(0)) - 'a');
 
         if(!indexInBounds(rowIndex,colIndex)){
             throw new InvalidChessException("Invalid :Received Position -> " + position + "  Is Not On The ChessBoard");
@@ -77,6 +77,13 @@ public class BoardUtils {
         char piece = getPiece(from[0], from[1]);
         setPiece(to[0], to[1], piece);
         setPiece(from[0], from[1], ' ');
+
+        if (Character.toLowerCase(piece) == 'k' && Math.abs(to[1] - from[1]) == 2) {
+            int rookFrom = to[1] > from[1] ? 7 : 0;
+            int rookTo = to[1] > from[1] ? to[1] - 1 : to[1] + 1;
+            setPiece(to[0], rookTo, getPiece(to[0], rookFrom));
+            setPiece(to[0], rookFrom, ' ');
+        }
     }
 
     public void revertMove(Move move, char capturedPiece) {
@@ -85,6 +92,13 @@ public class BoardUtils {
         char movedPiece = getPiece(to[0], to[1]);
         setPiece(from[0], from[1], movedPiece);
         setPiece(to[0], to[1], capturedPiece);
+
+        if (Character.toLowerCase(movedPiece) == 'k' && Math.abs(to[1] - from[1]) == 2) {
+            int rookFrom = to[1] > from[1] ? 7 : 0;
+            int rookTo = to[1] > from[1] ? to[1] - 1 : to[1] + 1;
+            setPiece(to[0], rookFrom, getPiece(to[0], rookTo));
+            setPiece(to[0], rookTo, ' ');
+        }
     }
 
 
@@ -111,16 +125,7 @@ public class BoardUtils {
     }
 
     public void resetBoard(){
-       board = new char[][] {
-               {'r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'},
-               {'p', 'p', 'p', 'p', 'p', 'p', 'p', 'p'},
-               {' ', ' ', ' ', ' ', ' ', ' ', ' ', ' '},
-               {' ', ' ', ' ', ' ', ' ', ' ', ' ', ' '},
-               {' ', ' ', ' ', ' ', ' ', ' ', ' ', ' '},
-               {' ', ' ', ' ', ' ', ' ', ' ', ' ', ' '},
-               {'P', 'P', 'P', 'P', 'P', 'P', 'P', 'P'},
-               {'R', 'N', 'B', 'Q', 'K', 'B', 'N', 'R'},
-       };
+       initBoard();
     }
 
 

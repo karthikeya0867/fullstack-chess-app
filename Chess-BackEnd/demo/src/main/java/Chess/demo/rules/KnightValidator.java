@@ -8,10 +8,9 @@ import org.springframework.stereotype.Component;
 @Component("n")
 public class KnightValidator implements MoveValidator {
 
-    private BoardUtils boardUtils;
-
+    private final BoardUtils boardUtils;
     @Autowired
-    private void setBoardUtils(BoardUtils boardUtils){
+    public KnightValidator(BoardUtils boardUtils) {
         this.boardUtils = boardUtils;
     }
 

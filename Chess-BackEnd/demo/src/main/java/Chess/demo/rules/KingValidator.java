@@ -36,12 +36,8 @@ public class KingValidator implements MoveValidator {
         PieceColor color = move.getPieceColor();
         char pieceAtTo = boardUtils.getPiece(toX, toY);
         if(fromX == toX && Math.abs(fromY-toY) == 2){
-
-            if((color == PieceColor.White ? !gameState.isWhiteCastled() : !gameState.isBlackCastled()) && castlingValidator.isCastling(fromX , fromY, toY , color)){
-                if(color == PieceColor.White)gameState.setWhiteCastled(true);
-                else gameState.setBlackCastled(true);
-                return true;
-            }
+            return (color == PieceColor.White ? !gameState.isWhiteCastled() : !gameState.isBlackCastled())
+                    && castlingValidator.isCastling(fromX, fromY, toY, color);
         }
 
         if (boardUtils.isFriendlyPiece(pieceAtTo, color)) return false;
@@ -49,12 +45,7 @@ public class KingValidator implements MoveValidator {
         int dx = Math.abs(toX - fromX);
         int dy = Math.abs(toY - fromY);
 
-        if(dx <= 1 && dy <= 1){
-            if(color == PieceColor.White)gameState.setWhiteKingMoved(true);
-            else gameState.setBlackKingMoved(true);
-            return true;
-        }
-        return false;
+        return dx <= 1 && dy <= 1;
     }
 }
 

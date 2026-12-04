@@ -28,7 +28,16 @@ public class Move {
     private PieceType pieceType;
     @NotNull
     private PieceColor pieceColor;
+    private PieceType promotionType;
 
-    public record MoveHistory(String from, String to) {}
+    public record MoveHistory(
+            String from,
+            String to,
+            PieceType pieceType,
+            PieceColor pieceColor,
+            PieceType promotionType,
+            String capturedPiece,
+            boolean enPassant
+    ) {}
 
 }

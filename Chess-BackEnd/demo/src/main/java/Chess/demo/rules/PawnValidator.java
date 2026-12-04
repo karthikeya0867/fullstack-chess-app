@@ -1,6 +1,7 @@
 package Chess.demo.rules;
 
 import Chess.demo.modelsandDTO.Move;
+import Chess.demo.modelsandDTO.GameState;
 import Chess.demo.modelsandDTO.PieceColor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -9,9 +10,11 @@ import org.springframework.stereotype.Component;
 public class PawnValidator implements MoveValidator{
 
     private final BoardUtils boardUtils;
+    private final GameState gameState;
     @Autowired
-    public  PawnValidator(BoardUtils boardUtils){
+    public PawnValidator(BoardUtils boardUtils, GameState gameState){
         this.boardUtils = boardUtils;
+        this.gameState = gameState;
     }
 
     @Override
@@ -48,7 +51,13 @@ public class PawnValidator implements MoveValidator{
 
         //diagonal capturing of opponent piece
         if (Math.abs(fromY - toY) == 1 && toX == fromX + direction) {
-            return boardUtils.isOpponentPiece(pieceAtTo, color);
+            if (boardUtils.isOpponentPiece(pieceAtTo, color)) return true;
+            if (pieceAtTo != ' ' || !boardUtils.toChessNotation(toX, toY).equals(gameState.getEnPassantTarget())) {
+                return false;
+            }
+
+            char capturedPawn = boardUtils.getPiece(toX - direction, toY);
+            return capturedPawn == (color == PieceColor.White ? 'p' : 'P');
         }
 
         return false;

@@ -8,6 +8,8 @@ import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @CrossOrigin
 public class GameController {
@@ -73,15 +75,21 @@ public class GameController {
         return board;
     }
 
-    @GetMapping("/reset-game")
-    public String[][] resetGame(){
+    @GetMapping("/game-state")
+    public GameSnapshot getGameState() {
+        return new GameSnapshot(
+                getFrontendBoard(),
+                gameState.isWhiteTurn() ? PieceColor.White : PieceColor.Black,
+                List.copyOf(gameState.getMoveHistory()),
+                gameState.getLastMoveResult(),
+                gameState.getEnPassantTarget(),
+                gameState.isGameOver()
+        );
+    }
+
+    @PostMapping("/reset-game")
+    public GameSnapshot resetGame(){
         gameState.reset();
-        return getFrontendBoard();
+        return getGameState();
     }
-
-    @GetMapping("/promote-pawn/{Piece}")
-    public void promotePawn(@PathVariable PieceType Piece){
-        moveValidationService.handlePromotion(Piece);
-    }
-
 }
