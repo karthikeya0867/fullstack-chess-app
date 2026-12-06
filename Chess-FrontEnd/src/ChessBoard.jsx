@@ -292,7 +292,7 @@ const ChessBoard = forwardRef(({ setAlert, onGameStateChange }, ref) => {
     <div className="relative w-full max-w-[620px] mx-auto">
       <div
         ref={boardRef}
-        className="relative grid aspect-square w-full grid-cols-8 grid-rows-8 overflow-hidden rounded-md shadow-2xl shadow-black/50"
+        className="relative grid aspect-square w-full grid-cols-8 grid-rows-8 overflow-hidden rounded-xl shadow-2xl shadow-[#293018]/15"
         aria-label="Chessboard"
       >
         {positions.map((row) =>
@@ -360,16 +360,16 @@ const ChessBoard = forwardRef(({ setAlert, onGameStateChange }, ref) => {
         )}
 
         {(isLoading || (isSubmitting && !pendingPromotion)) && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/55 text-lg font-bold text-white">
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/75 text-lg font-bold text-[#20231d] backdrop-blur-sm">
             {isLoading ? "Loading game…" : "Saving move…"}
           </div>
         )}
       </div>
 
       {isTerminal && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center rounded-md bg-black/65 p-4">
+        <div className="absolute inset-0 z-40 flex items-center justify-center rounded-xl bg-[#20231d]/35 p-4 backdrop-blur-sm">
           <motion.div
-            className="flex w-full max-w-sm flex-col items-center gap-4 rounded-xl border border-white/10 bg-[#1a1a1a] p-6 text-center text-white shadow-2xl"
+            className="flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl border border-[#e5e7dd] bg-white p-6 text-center text-[#20231d] shadow-2xl"
             initial={{ opacity: 0, y: -24 }}
             animate={{ opacity: 1, y: 0 }}
           >
@@ -386,8 +386,8 @@ const ChessBoard = forwardRef(({ setAlert, onGameStateChange }, ref) => {
         </div>
       )}
       {!isLoading && loadFailed && (
-        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 rounded-md bg-black/75 p-6 text-center">
-          <p className="font-semibold text-white">The chess server is unavailable.</p>
+        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 rounded-xl bg-white/90 p-6 text-center backdrop-blur-sm">
+          <p className="font-semibold text-[#20231d]">The chess server is unavailable.</p>
           <Button isButtonDark={false} onClick={loadGameState}>
             Retry connection
           </Button>

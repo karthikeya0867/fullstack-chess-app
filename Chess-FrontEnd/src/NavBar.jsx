@@ -48,26 +48,26 @@ const Navbar = () => {
   }, [isOpen]);
 
   return (
-    <header className="absolute top-0 left-0 w-full z-50 bg-transparent">
+    <header className="fixed left-0 top-0 z-50 w-full border-b border-[#e7e9df] bg-white/90 shadow-sm backdrop-blur-md">
       <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
         <div className="flex justify-between items-center h-16 relative">
           <Link
             to="/"
-            className="flex items-center space-x-2 text-2xl font-bold text-white"
+            className="flex items-center space-x-2 text-xl font-bold text-[#20231d] sm:text-2xl"
           >
             <img
               src={logo}
               alt="Local chess logo"
-              className="w-16 h-16 object-contain filter brightness-0 invert"
+              className="h-14 w-14 object-contain"
             />
             <span>Local Chess</span>
           </Link>
 
           <div className="hidden md:flex space-x-6">
-            <Link to="/" className="text-white hover:text-blue-300">
+            <Link to="/" className="font-semibold text-[#45483e] transition-colors hover:text-[#69733c]">
               Home
             </Link>
-            <Link to="/play" className="text-white hover:text-blue-300">
+            <Link to="/play" className="font-semibold text-[#45483e] transition-colors hover:text-[#69733c]">
               Play
             </Link>
           </div>
@@ -87,7 +87,7 @@ const Navbar = () => {
           >
             <motion.div
               initial={false}
-              className="absolute inset-0 backdrop-blur-xl bg-white/10"
+              className="absolute inset-0 bg-white/95 backdrop-blur-xl"
               variants={backgroundVariants}
               custom={coords}
               style={{ pointerEvents: isOpen ? "auto" : "none" }}
@@ -96,14 +96,14 @@ const Navbar = () => {
                 variants={menuVariants}
                 initial={false}
                 animate={isOpen ? "open" : "closed"}
-                className="flex flex-col items-center justify-center h-full gap-6"
+                className="flex h-full flex-col items-center justify-center gap-6"
               >
                 {menuItems.map((item, i) => (
                   <motion.li
                     key={i}
                     variants={itemVariants}
                     whileHover={{ scale: 1.1 }}
-                    className="text-white text-2xl font-semibold"
+                    className="text-2xl font-semibold text-[#20231d]"
                   >
                     <Link
                       to={`/${item.text.toLowerCase()}`}
@@ -127,7 +127,7 @@ const menuItems = [{ text: "Home" }, { text: "Play" }];
 const MenuToggle = ({ toggle, isOpen }) => (
   <motion.button
     onClick={toggle}
-    className="w-[50px] h-[50px] flex items-center justify-center"
+    className="flex h-[50px] w-[50px] items-center justify-center rounded-full transition-colors hover:bg-[#f1f2eb]"
     animate={isOpen ? "open" : "closed"}
     initial={false}
   >
@@ -160,7 +160,7 @@ const Path = (props) => (
   <motion.path
     fill="transparent"
     strokeWidth="3"
-    stroke="white"
+    stroke="#20231d"
     strokeLinecap="round"
     {...props}
   />
