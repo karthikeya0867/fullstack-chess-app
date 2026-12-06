@@ -1,23 +1,50 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import NavBar from "./NavBar.jsx";
 import { AnimatePresence, motion } from "framer-motion";
 import { SportsEsports } from "@mui/icons-material";
-import Navbar from "./NavBar.jsx";
+
 import Button from "./Button.jsx";
-import rookImage from "./assets/blackrookland.png";
 import heroImage from "./assets/logo1.png";
+import localImage from "./assets/blackrookland.png";
 
-const words = ["AnyTime", "AnyWhere", "Together", "Locally"];
+const words = ["AnyTime", "AnyWhere", "Instantly", "Online"];
 
-const wordVariants = {
-  initial: { opacity: 0, y: -20 },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: 20 },
+const modes = [
+  {
+    navigate: "/play",
+    title: "Pass 'n Play",
+    desc: "Share the fun on a single device.",
+    buttonText: "Vs Local Friend",
+    reverse: false,
+    imgUrl: localImage,
+  },
+];
+
+const flipVariants = {
+  initial: {
+    opacity: 0,
+    y: -20,
+  },
+  animate: {
+    opacity: 1,
+    y: 0,
+  },
+  exit: {
+    opacity: 0,
+    y: 20,
+  },
 };
 
 const cardVariants = {
-  hidden: { opacity: 0, y: 40 },
-  visible: { opacity: 1, y: 0 },
+  hidden: {
+    opacity: 0,
+    y: 60,
+  },
+  visible: {
+    opacity: 1,
+    y: 0,
+  },
 };
 
 const LandingPage = () => {
@@ -26,113 +53,81 @@ const LandingPage = () => {
 
   useEffect(() => {
     const interval = setInterval(() => {
-      setWordIndex((previous) => (previous + 1) % words.length);
+      setWordIndex((prev) => (prev + 1) % words.length);
     }, 2000);
     return () => clearInterval(interval);
   }, []);
 
   return (
     <>
-      <Navbar />
-      <main className="min-h-screen bg-[#f7f8f3] text-[#20231d]">
-        <section
-          className="relative flex min-h-[90vh] items-end overflow-hidden bg-cover bg-center px-6 pb-14 pt-28 sm:px-12 sm:pb-20"
+      <NavBar />
+      <div className="flex flex-col items-center">
+        <div
+          className="relative shadow-2xl shadow-black/70 w-full h-[90vh] bg-cover [background-position:center_33%]"
           style={{ backgroundImage: `url('${heroImage}')` }}
         >
-          <div className="absolute inset-0 bg-white/75" />
-          <div className="absolute inset-0 bg-gradient-to-r from-white/70 via-white/35 to-transparent" />
-          <motion.div
-            className="relative mx-auto w-full max-w-7xl"
-            initial={{ opacity: 0, y: 22 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55 }}
-          >
-            <p className="mb-3 text-sm font-bold uppercase tracking-[0.3em] text-[#69733c]">
-              A good game starts here
-            </p>
-            <div className="font-extrabold leading-none">
-              <span className="block text-6xl sm:text-8xl">Play</span>
-              <div className="relative mt-2 h-[4.5rem] overflow-hidden sm:h-[6.5rem]">
+          <div className="absolute left-[5%] bottom-[10%] z-10 flex flex-col text-white max-w-[90vw]">
+            <div className="font-extrabold flex flex-col gap-1">
+              <span className="text-white text-5xl sm:text-8xl leading-none drop-shadow-md">
+                Play
+              </span>
+              <div className="relative h-20 sm:h-28 flex items-start overflow-visible">
                 <AnimatePresence mode="wait">
                   <motion.span
                     key={words[wordIndex]}
-                    variants={wordVariants}
+                    variants={flipVariants}
                     initial="initial"
                     animate="animate"
                     exit="exit"
                     transition={{ duration: 0.6, ease: "easeInOut" }}
-                    className="block bg-gradient-to-r from-fuchsia-600 to-indigo-700 bg-clip-text text-5xl text-transparent sm:text-7xl"
+                    className="font-bold text-5xl sm:text-8xl leading-none bg-gradient-to-r from-fuchsia-500 to-indigo-700 bg-clip-text text-transparent drop-shadow-md"
                   >
                     {words[wordIndex]}
                   </motion.span>
                 </AnimatePresence>
               </div>
             </div>
-            <div className="mt-5 max-w-xl">
-              <h1 className="text-2xl font-bold">Play Chess Your Way</h1>
-              <p className="mt-2 text-lg leading-relaxed text-[#45483e]">
-                Share a board, take turns, and enjoy a complete chess game
-                together on one device.
+
+            <div className="drop-shadow-lg max-w-[600px]">
+              <h1 className="text-2xl font-bold mb-2">Play Chess Your Way</h1>
+              <p className="text-lg font-normal leading-snug opacity-90">
+                Challenge friends, enjoy a game together on one device — your game, your rules.
               </p>
             </div>
-            <Button
-              isButtonDark={false}
-              className="!mx-0 !mt-7 !rounded-xl !border-0 !bg-[#69733c] !text-white hover:!bg-[#596331]"
-              onClick={() => navigate("/play")}
-            >
-              Start a local game
-            </Button>
-          </motion.div>
-        </section>
+          </div>
+        </div>
+      </div>
 
-        <section className="mx-auto flex w-full max-w-7xl flex-col gap-10 px-6 py-16 sm:px-12 lg:flex-row lg:items-center lg:gap-16 lg:py-24">
+      <div className="w-full max-w-[1200px] mx-auto py-20 px-6 flex flex-col gap-20 bg-white">
+        {modes.map((mode, i) => (
           <motion.div
-            className="aspect-[4/3] w-full overflow-hidden rounded-3xl bg-[#e8e9df] shadow-xl shadow-[#293018]/10 lg:w-1/2"
-            role="img"
-            aria-label="Chess rook"
+            key={i}
+            className={`flex items-center justify-between gap-10 flex-wrap ${mode.reverse ? "flex-row-reverse" : ""}`}
             variants={cardVariants}
             initial="hidden"
             whileInView="visible"
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.6, ease: "easeInOut" }}
+            transition={{ duration: 0.6, delay: i * 0.2, ease: "easeInOut" }}
           >
-            <img
-              src={rookImage}
-              alt=""
-              className="h-full w-full object-cover object-center"
+            <div
+              className="aspect-[3/4] flex-1 min-w-[300px] rounded-xl bg-[#f3f3ef] bg-contain bg-center bg-no-repeat"
+              role="img"
+              aria-label="Chess rook"
+              style={{ backgroundImage: `url('${mode.imgUrl}')` }}
             />
+            <div className="flex-1 min-w-[300px] text-black">
+              <SportsEsports className="!text-[48px] mb-2" />
+              <h2 className="text-2xl font-semibold mb-2">{mode.title}</h2>
+              <p className="text-base text-gray-800">{mode.desc}</p>
+              <Button
+                isButtonDark={true}
+                onClick={() => navigate(mode.navigate)}
+              >
+                {mode.buttonText}
+              </Button>
+            </div>
           </motion.div>
-          <motion.div
-            className="lg:flex-1"
-            variants={cardVariants}
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.6, ease: "easeInOut", delay: 0.1 }}
-          >
-            <SportsEsports className="!mb-3 !text-5xl text-[#69733c]" />
-            <p className="mb-2 text-sm font-bold uppercase tracking-[0.2em] text-[#69733c]">
-              Local multiplayer
-            </p>
-            <h2 className="text-3xl font-bold sm:text-4xl">Pass ’n Play</h2>
-            <p className="mt-4 max-w-xl leading-relaxed text-[#55584f]">
-              One board, one device, two players. Take turns, track every move,
-              and play through to checkmate or a draw—no account needed.
-            </p>
-            <Button
-              isButtonDark={false}
-              className="!mx-0 !mt-6 !rounded-xl !border-0 !bg-[#69733c] !text-white hover:!bg-[#596331]"
-              onClick={() => navigate("/play")}
-            >
-              Play with a friend
-            </Button>
-          </motion.div>
-        </section>
-
-        <footer className="border-t border-[#e4e6dc] px-6 py-6 text-center text-sm text-[#74776d]">
-          Games run locally on this device. No account required.
-        </footer>
-      </main>
+        ))}
+      </div>
     </>
   );
 };
